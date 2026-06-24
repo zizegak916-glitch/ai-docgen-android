@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="280dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/panel_bg"
+    android:padding="12dp"
+    android:elevation="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="AI DocGen"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="8dp" />
+
+    <!-- 🔍 智能分析 -->
+    <LinearLayout
+        android:id="@+id/btn_panel_analyze"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="12dp"
+        android:background="@drawable/btn_panel_bg"
+        android:layout_marginBottom="4dp"
+        android:clickable="true"
+        android:focusable="true">
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="🔍" android:textSize="18sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="  智能分析" android:textColor="#E2E8F0" android:textSize="14sp"
+            android:layout_marginStart="8dp" />
+    </LinearLayout>
+
+    <!-- 📁 选择文件 -->
+    <LinearLayout
+        android:id="@+id/btn_panel_file"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="12dp"
+        android:background="@drawable/btn_panel_bg"
+        android:layout_marginBottom="4dp"
+        android:clickable="true"
+        android:focusable="true">
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="📁" android:textSize="18sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="  选择文件" android:textColor="#E2E8F0" android:textSize="14sp"
+            android:layout_marginStart="8dp" />
+    </LinearLayout>
+
+    <!-- ⚙️ 设置 -->
+    <LinearLayout
+        android:id="@+id/btn_panel_settings"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="12dp"
+        android:background="@drawable/btn_panel_bg"
+        android:layout_marginBottom="4dp"
+        android:clickable="true"
+        android:focusable="true">
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="⚙️" android:textSize="18sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="  设置" android:textColor="#E2E8F0" android:textSize="14sp"
+            android:layout_marginStart="8dp" />
+    </LinearLayout>
+
+    <!-- ❌ 关闭 -->
+    <LinearLayout
+        android:id="@+id/btn_panel_close"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="12dp"
+        android:background="@drawable/btn_panel_close_bg"
+        android:clickable="true"
+        android:focusable="true">
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="❌" android:textSize="18sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="  关闭悬浮窗" android:textColor="#F87171" android:textSize="14sp"
+            android:layout_marginStart="8dp" />
+    </LinearLayout>
+</LinearLayout>
