@@ -1,5 +1,6 @@
 package com.aidocgen.service;
 
+import android.animation.ValueAnimator;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -10,13 +11,17 @@ import android.content.Intent;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.ImageView;
+import android.view.animation.OvershootInterpolator;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -25,8 +30,14 @@ import com.aidocgen.R;
 import com.aidocgen.activity.MainActivity;
 
 /**
- * 悬浮窗服务
- * 显示一个可拖拽的悬浮图标，点击后展开功能面板
+ * 悬浮窗服务 v2
+ *
+ * 改进：
+ * - 弹性开合动画
+ * - 触觉反馈（点击/展开）
+ * - 面板自动吸附屏幕边缘
+ * - 拖拽松手自动归位
+ * - 展开时背景微暗（视觉聚焦）
  */
 public class FloatingService extends Service {
 
@@ -36,14 +47,28 @@ public class FloatingService extends Service {
     private WindowManager windowManager;
     private View floatingView;
     private View panelView;
+    private View dimView;
     private WindowManager.LayoutParams floatingParams;
     private WindowManager.LayoutParams panelParams;
+    private WindowManager.LayoutParams dimParams;
     private boolean isPanelOpen = false;
+    private boolean isAnimating = false;
+    private Vibrator vibrator;
+
+    // 屏幕尺寸
+    private int screenWidth;
+    private int screenHeight;
 
     @Override
     public void onCreate() {
         super.onCreate();
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        screenWidth = dm.widthPixels;
+        screenHeight = dm.heightPixels;
+
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, buildNotification());
         createFloatingIcon();
@@ -63,26 +88,23 @@ public class FloatingService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
-        if (floatingView != null) {
+        if (floatingView != null && floatingView.isAttachedToWindow()) {
             windowManager.removeView(floatingView);
         }
-        if (panelView != null && panelView.isAttachedToWindow()) {
-            windowManager.removeView(panelView);
-        }
+        removePanel();
+        removeDim();
     }
 
-    /**
-     * 创建悬浮图标（可拖拽）
-     */
+    // ============================================================
+    // 悬浮图标
+    // ============================================================
+
     private void createFloatingIcon() {
         floatingView = LayoutInflater.from(this).inflate(R.layout.floating_icon, null);
 
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
-
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int screenWidth = dm.widthPixels;
 
         floatingParams = new WindowManager.LayoutParams(
                 dpToPx(56), dpToPx(56),
@@ -94,45 +116,112 @@ public class FloatingService extends Service {
         floatingParams.x = screenWidth - dpToPx(70);
         floatingParams.y = dpToPx(200);
 
-        // 拖拽逻辑
-        final float[] touchX = new float[2];
+        // 拖拽 + 点击
+        setupDragAndTap();
+
+        // 入场动画：从右侧滑入 + 弹性
+        floatingView.setAlpha(0f);
+        floatingView.setScaleX(0.3f);
+        floatingView.setScaleY(0.3f);
+        windowManager.addView(floatingView, floatingParams);
+
+        floatingView.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(400)
+                .setInterpolator(new OvershootInterpolator(1.5f))
+                .start();
+    }
+
+    private void setupDragAndTap() {
+        final float[] startX = new float[2];
+        final float[] startY = new float[2];
         final float[] lastX = new float[1];
         final float[] lastY = new float[1];
+        final boolean[] moved = new boolean[1];
 
         floatingView.setOnTouchListener((v, event) -> {
             switch (event.getAction()) {
                 case MotionEvent.ACTION_DOWN:
-                    touchX[0] = event.getRawX();
-                    touchX[1] = event.getRawY();
+                    startX[0] = event.getRawX();
+                    startX[1] = event.getRawY();
                     lastX[0] = floatingParams.x;
                     lastY[0] = floatingParams.y;
+                    moved[0] = false;
+
+                    // 按下缩放反馈
+                    floatingView.animate()
+                            .scaleX(0.9f).scaleY(0.9f)
+                            .setDuration(100).start();
                     return true;
 
                 case MotionEvent.ACTION_MOVE:
-                    floatingParams.x = (int) (lastX[0] + event.getRawX() - touchX[0]);
-                    floatingParams.y = (int) (lastY[0] + event.getRawY() - touchX[1]);
+                    float dx = event.getRawX() - startX[0];
+                    float dy = event.getRawY() - startX[1];
+
+                    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+                        moved[0] = true;
+                    }
+
+                    floatingParams.x = (int) (lastX[0] + dx);
+                    floatingParams.y = (int) (lastY[0] + dy);
                     windowManager.updateViewLayout(floatingView, floatingParams);
                     return true;
 
                 case MotionEvent.ACTION_UP:
-                    float dx = Math.abs(event.getRawX() - touchX[0]);
-                    float dy = Math.abs(event.getRawY() - touchX[1]);
-                    if (dx < 10 && dy < 10) {
-                        // 点击 → 展开/收起面板
+                    // 恢复缩放
+                    floatingView.animate()
+                            .scaleX(1f).scaleY(1f)
+                            .setDuration(150).start();
+
+                    if (!moved[0]) {
+                        // 点击 → 触觉反馈 + 展开面板
+                        hapticClick();
                         togglePanel();
+                    } else {
+                        // 拖拽结束 → 自动吸附屏幕边缘
+                        snapToEdge();
                     }
                     return true;
             }
             return false;
         });
-
-        windowManager.addView(floatingView, floatingParams);
     }
 
     /**
-     * 展开功能面板
+     * 拖拽松手后，自动吸附到最近的屏幕边缘
      */
+    private void snapToEdge() {
+        int currentX = floatingParams.x;
+        int iconCenter = currentX + dpToPx(28);
+
+        // 判断吸附到左边还是右边
+        int targetX;
+        if (iconCenter < screenWidth / 2) {
+            targetX = dpToPx(8); // 吸左
+        } else {
+            targetX = screenWidth - dpToPx(64); // 吸右
+        }
+
+        ValueAnimator animator = ValueAnimator.ofInt(currentX, targetX);
+        animator.setDuration(200);
+        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        animator.addUpdateListener(animation -> {
+            floatingParams.x = (int) animation.getAnimatedValue();
+            try {
+                windowManager.updateViewLayout(floatingView, floatingParams);
+            } catch (Exception ignored) {}
+        });
+        animator.start();
+    }
+
+    // ============================================================
+    // 功能面板
+    // ============================================================
+
     private void togglePanel() {
+        if (isAnimating) return;
         if (isPanelOpen) {
             closePanel();
         } else {
@@ -141,91 +230,194 @@ public class FloatingService extends Service {
     }
 
     private void openPanel() {
-        if (panelView == null) {
-            panelView = LayoutInflater.from(this).inflate(R.layout.floating_panel, null);
+        isAnimating = true;
 
-            int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                    ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                    : WindowManager.LayoutParams.TYPE_PHONE;
+        // 背景变暗
+        addDim();
 
-            panelParams = new WindowManager.LayoutParams(
-                    dpToPx(280),
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    type,
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-                    PixelFormat.TRANSLUCENT
-            );
-            panelParams.gravity = Gravity.TOP | Gravity.START;
+        // 创建面板
+        panelView = LayoutInflater.from(this).inflate(R.layout.floating_panel, null);
 
-            // 面板位置：在悬浮图标左边
-            panelParams.x = floatingParams.x - dpToPx(230);
-            panelParams.y = floatingParams.y;
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
 
-            // 确保不超出屏幕
-            if (panelParams.x < 0) panelParams.x = dpToPx(8);
-            if (panelParams.y < 0) panelParams.y = dpToPx(8);
+        panelParams = new WindowManager.LayoutParams(
+                dpToPx(260),
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT
+        );
+        panelParams.gravity = Gravity.TOP | Gravity.START;
 
-            // 面板按钮点击事件
-            setupPanelButtons();
-        }
+        // 面板位置：在图标旁边，确保不超出屏幕
+        int panelX = floatingParams.x - dpToPx(210);
+        if (panelX < dpToPx(8)) panelX = dpToPx(8);
+        if (panelX + dpToPx(260) > screenWidth) panelX = screenWidth - dpToPx(268);
 
-        // 更新位置
-        panelParams.x = floatingParams.x - dpToPx(230);
-        panelParams.y = floatingParams.y;
-        if (panelParams.x < 0) panelParams.x = dpToPx(8);
+        int panelY = floatingParams.y - dpToPx(20);
+        if (panelY < dpToPx(80)) panelY = dpToPx(80); // 避开状态栏
+        if (panelY + dpToPx(280) > screenHeight) panelY = screenHeight - dpToPx(288);
 
+        panelParams.x = panelX;
+        panelParams.y = panelY;
+
+        // 入场动画：从0缩放 + 淡入
+        panelView.setAlpha(0f);
+        panelView.setScaleX(0.6f);
+        panelView.setScaleY(0.6f);
+        panelView.setPivotX(dpToPx(floatingParams.x > screenWidth / 2 ? 260 : 0));
+        panelView.setPivotY(0);
+
+        setupPanelButtons();
         windowManager.addView(panelView, panelParams);
+
+        panelView.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(250)
+                .setInterpolator(new OvershootInterpolator(1.2f))
+                .withEndAction(() -> isAnimating = false)
+                .start();
+
         isPanelOpen = true;
     }
 
     private void closePanel() {
-        if (panelView != null && panelView.isAttachedToWindow()) {
-            windowManager.removeView(panelView);
-            panelView = null;
+        isAnimating = true;
+
+        if (panelView != null) {
+            panelView.animate()
+                    .alpha(0f)
+                    .scaleX(0.7f)
+                    .scaleY(0.7f)
+                    .setDuration(180)
+                    .withEndAction(() -> {
+                        removePanel();
+                        isAnimating = false;
+                    })
+                    .start();
         }
+
+        removeDim();
         isPanelOpen = false;
     }
 
-    /**
-     * 面板按钮事件
-     */
+    private void removePanel() {
+        if (panelView != null && panelView.isAttachedToWindow()) {
+            try { windowManager.removeView(panelView); } catch (Exception ignored) {}
+        }
+        panelView = null;
+    }
+
+    private void addDim() {
+        if (dimView != null) return;
+
+        dimView = new View(this);
+        dimView.setBackgroundColor(0x30000000); // 半透明黑
+
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+
+        dimParams = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                PixelFormat.TRANSLUCENT
+        );
+
+        dimView.setAlpha(0f);
+        windowManager.addView(dimView, dimParams);
+        dimView.animate().alpha(1f).setDuration(200).start();
+    }
+
+    private void removeDim() {
+        if (dimView != null) {
+            dimView.animate().alpha(0f).setDuration(150).withEndAction(() -> {
+                if (dimView != null && dimView.isAttachedToWindow()) {
+                    try { windowManager.removeView(dimView); } catch (Exception ignored) {}
+                }
+                dimView = null;
+            }).start();
+        }
+    }
+
+    // ============================================================
+    // 面板按钮
+    // ============================================================
+
     private void setupPanelButtons() {
-        // 🔍 智能分析 — 打开主界面
-        View btnAnalyze = panelView.findViewById(R.id.btn_panel_analyze);
-        btnAnalyze.setOnClickListener(v -> {
+        // 🔍 智能分析
+        setupPanelButton(R.id.btn_panel_analyze, () -> {
             closePanel();
-            Intent intent = new Intent(this, MainActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            intent.putExtra("action", "analyze");
-            startActivity(intent);
+            launchMain("analyze");
         });
 
         // 📁 选择文件
-        View btnFile = panelView.findViewById(R.id.btn_panel_file);
-        btnFile.setOnClickListener(v -> {
+        setupPanelButton(R.id.btn_panel_file, () -> {
             closePanel();
-            Intent intent = new Intent(this, MainActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            intent.putExtra("action", "pick_file");
-            startActivity(intent);
+            launchMain("pick_file");
         });
 
         // ⚙️ 设置
-        View btnSettings = panelView.findViewById(R.id.btn_panel_settings);
-        btnSettings.setOnClickListener(v -> {
+        setupPanelButton(R.id.btn_panel_settings, () -> {
             closePanel();
-            Intent intent = new Intent(this, MainActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            intent.putExtra("action", "settings");
-            startActivity(intent);
+            launchMain("settings");
         });
 
         // ❌ 关闭悬浮窗
-        View btnClose = panelView.findViewById(R.id.btn_panel_close);
-        btnClose.setOnClickListener(v -> {
+        setupPanelButton(R.id.btn_panel_close, () -> {
+            hapticClick();
             closePanel();
             stopSelf();
         });
+    }
+
+    private void setupPanelButton(int id, Runnable action) {
+        View btn = panelView.findViewById(id);
+        if (btn == null) return;
+        btn.setOnClickListener(v -> {
+            hapticClick();
+            action.run();
+        });
+
+        // 按下缩放反馈
+        btn.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(80).start();
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                    break;
+            }
+            return false; // 让onClick也能触发
+        });
+    }
+
+    private void launchMain(String action) {
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        intent.putExtra("action", action);
+        startActivity(intent);
+    }
+
+    // ============================================================
+    // 工具方法
+    // ============================================================
+
+    private void hapticClick() {
+        if (vibrator == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator.vibrate(VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE));
+        } else {
+            vibrator.vibrate(20);
+        }
     }
 
     private void createNotificationChannel() {
@@ -246,7 +438,7 @@ public class FloatingService extends Service {
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("AI DocGen")
-                .setContentText("悬浮窗运行中 — 点击悬浮图标开始分析")
+                .setContentText("悬浮窗运行中 — 点击图标开始分析")
                 .setSmallIcon(R.drawable.ic_doc)
                 .setContentIntent(pi)
                 .setOngoing(true)

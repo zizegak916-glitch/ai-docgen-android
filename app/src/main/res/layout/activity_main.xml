@@ -25,185 +25,321 @@
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="16dp"
+        android:fillViewport="true"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="32dp">
 
-            <!-- ===== 文件选择区 ===== -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="📂 选择项目文件"
-                android:textColor="@color/white"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="8dp" />
-
-            <!-- 文件类型 -->
-            <RadioGroup
-                android:id="@+id/rg_file_type"
+            <!-- ===== 文件类型选择 ===== -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_file_type"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="12dp">
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/card"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="1dp"
+                app:strokeColor="@color/border">
 
-                <RadioButton
-                    android:id="@+id/rb_zip"
-                    android:layout_width="0dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="📦 ZIP"
-                    android:textColor="@color/text"
-                    android:buttonTint="@color/primary"
-                    android:checked="true" />
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-                <RadioButton
-                    android:id="@+id/rb_folder"
-                    android:layout_width="0dp"
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="文件类型"
+                        android:textColor="@color/white"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="12dp" />
+
+                    <RadioGroup
+                        android:id="@+id/rg_file_type"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/rb_zip"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="📦 ZIP"
+                            android:textColor="@color/text"
+                            android:buttonTint="@color/primary"
+                            android:checked="true" />
+
+                        <RadioButton
+                            android:id="@+id/rb_folder"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="📁 文件夹"
+                            android:textColor="@color/text"
+                            android:buttonTint="@color/primary" />
+
+                        <RadioButton
+                            android:id="@+id/rb_single"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="📄 单文件"
+                            android:textColor="@color/text"
+                            android:buttonTint="@color/primary" />
+                    </RadioGroup>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ===== 文件选择区 ===== -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_file"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/card"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="1dp"
+                app:strokeColor="@color/border"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?android:attr/selectableItemBackground">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="📁 文件夹"
-                    android:textColor="@color/text"
-                    android:buttonTint="@color/primary" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:padding="20dp">
 
-                <RadioButton
-                    android:id="@+id/rb_single"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="📄 单文件"
-                    android:textColor="@color/text"
-                    android:buttonTint="@color/primary" />
-            </RadioGroup>
+                    <TextView
+                        android:id="@+id/file_icon"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:text="📂"
+                        android:textSize="28sp"
+                        android:gravity="center"
+                        android:background="@drawable/icon_circle_bg"
+                        android:layout_marginEnd="16dp" />
 
-            <!-- 选择按钮 -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tv_selected_file"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="点击选择文件"
+                            android:textColor="@color/white"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tv_selected_hint"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="支持 ZIP / 文件夹 / 单文件"
+                            android:textColor="@color/muted"
+                            android:textSize="12sp"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="›"
+                        android:textColor="@color/muted"
+                        android:textSize="24sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 快捷按钮 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
+                android:layout_marginTop="8dp"
                 android:layout_marginBottom="8dp">
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_pick_zip"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
+                    android:layout_height="36dp"
                     android:layout_weight="1"
-                    android:text="选择ZIP"
-                    android:textColor="@color/white"
-                    android:backgroundTint="@color/primary"
+                    android:text="ZIP"
+                    android:textSize="12sp"
+                    android:textColor="@color/primary"
+                    android:backgroundTint="@android:color/transparent"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:layout_marginEnd="4dp"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+                    style="@style/Widget.MaterialComponents.Button.TextButton" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_pick_folder"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
+                    android:layout_height="36dp"
                     android:layout_weight="1"
-                    android:text="选择文件夹"
-                    android:textColor="@color/white"
-                    android:backgroundTint="@color/primary"
+                    android:text="文件夹"
+                    android:textSize="12sp"
+                    android:textColor="@color/primary"
+                    android:backgroundTint="@android:color/transparent"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:layout_marginStart="4dp"
                     android:layout_marginEnd="4dp"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+                    style="@style/Widget.MaterialComponents.Button.TextButton" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_pick_single"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
+                    android:layout_height="36dp"
                     android:layout_weight="1"
                     android:text="单文件"
-                    android:textColor="@color/white"
-                    android:backgroundTint="@color/primary"
+                    android:textSize="12sp"
+                    android:textColor="@color/primary"
+                    android:backgroundTint="@android:color/transparent"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:layout_marginStart="4dp"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+                    style="@style/Widget.MaterialComponents.Button.TextButton" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/tv_selected_path"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="未选择文件"
-                android:textColor="@color/muted"
-                android:textSize="13sp"
-                android:layout_marginBottom="16dp" />
-
             <!-- ===== 分析参数 ===== -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="⚙️ 分析参数"
-                android:textColor="@color/white"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="8dp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="平台"
-                android:textColor="@color/muted"
-                android:textSize="12sp"
-                android:layout_marginBottom="4dp" />
-
-            <Spinner
-                android:id="@+id/spinner_platform"
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_params"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/spinner_bg"
-                android:layout_marginBottom="8dp" />
-
-            <TextView
-                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="输出格式"
-                android:textColor="@color/muted"
-                android:textSize="12sp"
-                android:layout_marginBottom="4dp" />
+                android:layout_marginTop="4dp"
+                app:cardBackgroundColor="@color/card"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="1dp"
+                app:strokeColor="@color/border">
 
-            <Spinner
-                android:id="@+id/spinner_format"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/spinner_bg"
-                android:layout_marginBottom="16dp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-            <!-- ===== 操作按钮 ===== -->
-            <Button
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="分析参数"
+                        android:textColor="@color/white"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="12dp" />
+
+                    <!-- 平台 -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="平台"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp"
+                        android:layout_marginBottom="4dp" />
+
+                    <Spinner
+                        android:id="@+id/spinner_platform"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:background="@drawable/spinner_bg"
+                        android:layout_marginBottom="12dp" />
+
+                    <!-- 格式 -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="输出格式"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp"
+                        android:layout_marginBottom="4dp" />
+
+                    <Spinner
+                        android:id="@+id/spinner_format"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:background="@drawable/spinner_bg"
+                        android:layout_marginBottom="12dp" />
+
+                    <!-- API地址 -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="API 地址"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp"
+                        android:layout_marginBottom="4dp" />
+
+                    <EditText
+                        android:id="@+id/edit_api_url"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:hint="http://192.168.1.100:5000"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/muted"
+                        android:background="@drawable/edit_bg"
+                        android:paddingHorizontal="12dp"
+                        android:inputType="textUri"
+                        android:textSize="13sp"
+                        android:singleLine="true"
+                        android:layout_marginBottom="8dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_save_settings"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:text="保存设置"
+                        android:textColor="@color/muted"
+                        android:textSize="11sp"
+                        android:backgroundTint="@android:color/transparent"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        style="@style/Widget.MaterialComponents.Button.TextButton" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ===== 操作区 ===== -->
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_start"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="56dp"
+                android:layout_marginTop="16dp"
                 android:text="🚀 开始分析"
                 android:textSize="16sp"
                 android:textColor="@color/white"
                 android:textStyle="bold"
                 android:backgroundTint="@color/primary"
                 android:enabled="false"
-                android:layout_marginBottom="8dp" />
+                app:cornerRadius="16dp"
+                app:backgroundTintList="@color/primary"
+                app:rippleColor="@color/primary_dark" />
 
-            <Button
-                android:id="@+id/btn_floating"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="🫧 开启悬浮窗"
-                android:textSize="14sp"
-                android:textColor="@color/primary"
-                android:backgroundTint="@android:color/transparent"
-                android:strokeColor="@color/primary"
-                android:strokeWidth="1dp"
-                android:layout_marginBottom="8dp" />
-
-            <ProgressBar
+            <com.google.android.material.progressindicator.LinearProgressIndicator
                 android:id="@+id/progress_bar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                style="@style/Widget.AppCompat.ProgressBar.Horizontal"
                 android:indeterminate="true"
                 android:visibility="gone"
-                android:layout_marginBottom="8dp" />
+                android:layout_marginTop="8dp"
+                app:indicatorColor="@color/primary"
+                app:trackColor="@color/border"
+                app:trackCornerRadius="2dp"
+                app:trackThickness="3dp" />
 
             <TextView
                 android:id="@+id/tv_status"
@@ -212,91 +348,149 @@
                 android:text=""
                 android:textColor="@color/muted"
                 android:textSize="13sp"
-                android:layout_marginBottom="16dp" />
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="8dp" />
 
-            <!-- ===== 设置区 ===== -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_floating"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="🫧 开启悬浮窗"
+                android:textSize="14sp"
+                android:textColor="@color/primary"
+                android:backgroundTint="@android:color/transparent"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                app:strokeColor="@color/primary"
+                app:strokeWidth="1dp"
+                app:cornerRadius="12dp"
+                app:rippleColor="@color/primary" />
+
+            <!-- ===== 错误提示 ===== -->
             <LinearLayout
-                android:id="@+id/settings_section"
+                android:id="@+id/error_box"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:layout_marginBottom="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🔧 API 设置"
-                    android:textColor="@color/white"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="8dp" />
-
-                <EditText
-                    android:id="@+id/edit_api_url"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:hint="后端地址 (如 http://192.168.1.100:5000)"
-                    android:textColor="@color/text"
-                    android:textColorHint="@color/muted"
-                    android:background="@drawable/edit_bg"
-                    android:paddingHorizontal="12dp"
-                    android:inputType="textUri"
-                    android:textSize="13sp"
-                    android:layout_marginBottom="8dp" />
-
-                <Button
-                    android:id="@+id/btn_save_settings"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:text="保存设置"
-                    android:textColor="@color/white"
-                    android:textSize="12sp"
-                    android:backgroundTint="@color/card" />
-            </LinearLayout>
-
-            <!-- ===== 分析结果 ===== -->
-            <LinearLayout
-                android:id="@+id/result_section"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@drawable/card_bg"
-                android:padding="16dp"
-                android:layout_marginBottom="16dp"
+                android:background="@drawable/error_bg"
+                android:padding="12dp"
+                android:layout_marginTop="12dp"
                 android:visibility="gone">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="📊 分析结果"
-                    android:textColor="@color/white"
+                    android:text="❌"
                     android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="8dp" />
+                    android:layout_marginBottom="4dp" />
 
-                <ScrollView
+                <TextView
+                    android:id="@+id/tv_error"
                     android:layout_width="match_parent"
-                    android:layout_height="300dp">
+                    android:layout_height="wrap_content"
+                    android:textColor="#F87171"
+                    android:textSize="13sp" />
+            </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/tv_result"
+            <!-- ===== 分析结果 ===== -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/result_section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                app:cardBackgroundColor="@color/card"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="1dp"
+                app:strokeColor="@color/green"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/text"
-                        android:textSize="13sp"
-                        android:fontFamily="monospace"
-                        android:lineSpacingExtra="4dp" />
-                </ScrollView>
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginBottom="12dp">
 
-                <Button
-                    android:id="@+id/btn_view_full"
-                    android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:text="📝 查看完整文档"
-                    android:textColor="@color/white"
-                    android:textSize="13sp"
-                    android:backgroundTint="@color/primary"
-                    android:layout_marginTop="8dp" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="✅"
+                            android:textSize="18sp"
+                            android:layout_marginEnd="8dp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="分析结果"
+                            android:textColor="@color/white"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <ScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="250dp">
+
+                        <TextView
+                            android:id="@+id/tv_result"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/text"
+                            android:textSize="13sp"
+                            android:fontFamily="monospace"
+                            android:lineSpacingExtra="4dp" />
+                    </ScrollView>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_view_full"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:text="📝 查看完整文档"
+                        android:textColor="@color/white"
+                        android:textSize="14sp"
+                        android:backgroundTint="@color/green"
+                        app:cornerRadius="12dp"
+                        android:layout_marginTop="12dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ===== 空状态 ===== -->
+            <LinearLayout
+                android:id="@+id/empty_state"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:paddingVertical="48dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="📋"
+                    android:textSize="48sp"
+                    android:layout_marginBottom="12dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="选择项目文件开始分析"
+                    android:textColor="@color/muted"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="支持 Chrome 扩展 / Android / iOS 项目"
+                    android:textColor="#475569"
+                    android:textSize="12sp"
+                    android:layout_marginTop="4dp" />
             </LinearLayout>
 
         </LinearLayout>

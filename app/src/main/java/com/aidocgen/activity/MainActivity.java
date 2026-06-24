@@ -1,6 +1,7 @@
 package com.aidocgen.activity;
 
 import android.Manifest;
+import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -9,20 +10,35 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.cardview.widget.CardView;
 import androidx.core.app.ActivityCompat;
 
 import com.aidocgen.R;
 import com.aidocgen.api.DocGenClient;
 import com.aidocgen.service.FloatingService;
 import com.aidocgen.util.AnalysisResult;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 /**
- * 主界面
- * 功能：选择文件/文件夹 → 配置参数 → 分析 → 查看结果
+ * 主界面 v2
+ *
+ * UX改进：
+ * - 分区卡片设计，视觉层次清晰
+ * - 文件选择后即时反馈（缩放动画+颜色变化）
+ * - 分析进度条 + 骨架屏
+ * - 结果卡片可展开/收起
+ * - 空状态引导
+ * - 错误状态内联显示
  */
 public class MainActivity extends AppCompatActivity {
 
@@ -30,21 +46,31 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_FILE = 1002;
     private static final int REQUEST_PERMISSIONS = 1003;
 
+    // Views
     private Spinner spinnerPlatform;
     private Spinner spinnerFormat;
     private EditText editApiUrl;
-    private TextView tvSelectedPath;
+    private MaterialCardView cardFile;
+    private TextView tvSelectedFile;
+    private TextView tvSelectedHint;
+    private View fileIcon;
     private TextView tvStatus;
-    private ProgressBar progressBar;
-    private Button btnStart;
-    private Button btnFloating;
+    private LinearProgressIndicator progressBar;
+    private MaterialButton btnStart;
+    private MaterialButton btnFloating;
     private LinearLayout resultSection;
     private TextView tvResult;
+    private View emptyState;
+    private View errorBox;
+    private TextView tvError;
 
+    // State
     private String selectedPath = null;
-    private String selectedFileType = "zip"; // zip / folder / single
+    private String selectedFileType = "zip";
+    private String selectedFileName = null;
     private DocGenClient client;
     private SharedPreferences prefs;
+    private boolean isAnalyzing = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,6 +85,9 @@ public class MainActivity extends AppCompatActivity {
         loadSettings();
         handleIntent(getIntent());
         requestPermissions();
+
+        // 入场动画
+        playEntryAnimation();
     }
 
     @Override
@@ -67,22 +96,27 @@ public class MainActivity extends AppCompatActivity {
         handleIntent(intent);
     }
 
+    // ============================================================
+    // 初始化
+    // ============================================================
+
     private void initViews() {
         spinnerPlatform = findViewById(R.id.spinner_platform);
         spinnerFormat = findViewById(R.id.spinner_format);
         editApiUrl = findViewById(R.id.edit_api_url);
-        tvSelectedPath = findViewById(R.id.tv_selected_path);
+        cardFile = findViewById(R.id.card_file);
+        tvSelectedFile = findViewById(R.id.tv_selected_file);
+        tvSelectedHint = findViewById(R.id.tv_selected_hint);
+        fileIcon = findViewById(R.id.file_icon);
         tvStatus = findViewById(R.id.tv_status);
         progressBar = findViewById(R.id.progress_bar);
         btnStart = findViewById(R.id.btn_start);
         btnFloating = findViewById(R.id.btn_floating);
         resultSection = findViewById(R.id.result_section);
         tvResult = findViewById(R.id.tv_result);
-
-        // 选择文件按钮
-        findViewById(R.id.btn_pick_zip).setOnClickListener(v -> pickFile("zip"));
-        findViewById(R.id.btn_pick_folder).setOnClickListener(v -> pickFolder());
-        findViewById(R.id.btn_pick_single).setOnClickListener(v -> pickFile("any"));
+        emptyState = findViewById(R.id.empty_state);
+        errorBox = findViewById(R.id.error_box);
+        tvError = findViewById(R.id.tv_error);
 
         // 文件类型选择
         RadioGroup rgFileType = findViewById(R.id.rg_file_type);
@@ -92,10 +126,24 @@ public class MainActivity extends AppCompatActivity {
             else selectedFileType = "single";
         });
 
-        // 开始分析
+        // 文件选择卡片点击
+        cardFile.setOnClickListener(v -> {
+            if (selectedFileType.equals("folder")) {
+                pickFolder();
+            } else {
+                pickFile(selectedFileType.equals("zip") ? "zip" : "any");
+            }
+        });
+
+        // 选择文件按钮（快捷入口）
+        findViewById(R.id.btn_pick_zip).setOnClickListener(v -> pickFile("zip"));
+        findViewById(R.id.btn_pick_folder).setOnClickListener(v -> pickFolder());
+        findViewById(R.id.btn_pick_single).setOnClickListener(v -> pickFile("any"));
+
+        // 分析按钮
         btnStart.setOnClickListener(v -> startAnalysis());
 
-        // 悬浮窗开关
+        // 悬浮窗
         btnFloating.setOnClickListener(v -> toggleFloating());
 
         // 保存设置
@@ -103,43 +151,51 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupSpinners() {
-        // 平台选择
-        String[] platforms = {"🔍 自动检测", "🔌 Chrome 扩展", "📱 Android", "🍎 iOS"};
-        ArrayAdapter<String> platformAdapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, platforms);
-        platformAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerPlatform.setAdapter(platformAdapter);
+        String[] platforms = {"自动检测", "Chrome 扩展", "Android", "iOS"};
+        spinnerPlatform.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, platforms));
 
-        // 输出格式
-        String[] formats = {"📄 Markdown", "🌐 HTML", "📊 两者都要"};
-        ArrayAdapter<String> formatAdapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, formats);
-        formatAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerFormat.setAdapter(formatAdapter);
+        String[] formats = {"Markdown", "HTML", "两者都要"};
+        spinnerFormat.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, formats));
     }
 
-    private void handleIntent(Intent intent) {
-        if (intent == null) return;
-        String action = intent.getStringExtra("action");
-        if ("pick_file".equals(action)) {
-            pickFile("zip");
-        } else if ("settings".equals(action)) {
-            // 滚动到设置区
-            findViewById(R.id.settings_section).postDelayed(() ->
-                    findViewById(R.id.settings_section).requestFocus(), 300);
+    // ============================================================
+    // 入场动画
+    // ============================================================
+
+    private void playEntryAnimation() {
+        View[] cards = {
+                findViewById(R.id.card_file_type),
+                cardFile,
+                findViewById(R.id.card_params),
+                btnStart,
+                btnFloating
+        };
+
+        for (int i = 0; i < cards.length; i++) {
+            View card = cards[i];
+            if (card == null) continue;
+            card.setAlpha(0f);
+            card.setTranslationY(40f);
+            card.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(i * 80L)
+                    .setDuration(350)
+                    .setInterpolator(new DecelerateInterpolator(1.5f))
+                    .start();
         }
     }
 
-    // ===== 文件选择 =====
+    // ============================================================
+    // 文件选择
+    // ============================================================
 
     private void pickFile(String type) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        if ("zip".equals(type)) {
-            intent.setType("application/zip");
-        } else {
-            intent.setType("*/*");
-        }
+        intent.setType("zip".equals(type) ? "application/zip" : "*/*");
         startActivityForResult(intent, REQUEST_FILE);
     }
 
@@ -154,16 +210,41 @@ public class MainActivity extends AppCompatActivity {
         if (requestCode == REQUEST_FILE && resultCode == Activity.RESULT_OK && data != null) {
             Uri uri = data.getData();
             if (uri != null) {
-                // 获取真实路径
-                String path = uri.getPath();
-                selectedPath = path;
-
-                // 尝试获取文件名
-                String displayName = getFileName(uri);
-                tvSelectedPath.setText("已选择: " + displayName);
-                tvSelectedPath.setTextColor(getResources().getColor(R.color.green));
-                btnStart.setEnabled(true);
+                selectedPath = uri.getPath();
+                selectedFileName = getFileName(uri);
+                updateFileCard();
             }
+        }
+    }
+
+    /**
+     * 更新文件选择卡片状态
+     */
+    private void updateFileCard() {
+        if (selectedPath != null) {
+            // 已选择文件
+            tvSelectedFile.setText(selectedFileName);
+            tvSelectedFile.setTextColor(getResources().getColor(R.color.green));
+            tvSelectedHint.setText("点击重新选择");
+            tvSelectedHint.setTextColor(getResources().getColor(R.color.muted));
+
+            // 更新图标
+            if (fileIcon instanceof TextView) {
+                ((TextView) fileIcon).setText("✅");
+            }
+
+            // 卡片高亮动画
+            cardFile.setStrokeColor(getResources().getColor(R.color.green));
+            cardFile.animate().scaleX(1.02f).scaleY(1.02f).setDuration(200)
+                    .withEndAction(() -> cardFile.animate().scaleX(1f).scaleY(1f).setDuration(150).start())
+                    .start();
+
+            // 启用分析按钮
+            btnStart.setEnabled(true);
+            btnStart.setAlpha(1f);
+
+            // 隐藏空状态
+            if (emptyState != null) emptyState.setVisibility(View.GONE);
         }
     }
 
@@ -178,31 +259,38 @@ public class MainActivity extends AppCompatActivity {
         return name;
     }
 
-    // ===== 分析 =====
+    // ============================================================
+    // 分析
+    // ============================================================
 
     private void startAnalysis() {
-        if (selectedPath == null) {
-            Toast.makeText(this, "请先选择文件", Toast.LENGTH_SHORT).show();
-            return;
-        }
+        if (selectedPath == null || isAnalyzing) return;
 
         String apiUrl = editApiUrl.getText().toString().trim();
         if (apiUrl.isEmpty()) {
-            apiUrl = "http://your-server:5000";
+            showError("请先配置API地址");
+            return;
         }
+
+        isAnalyzing = true;
+        showProgress(true);
+        hideError();
+        resultSection.setVisibility(View.GONE);
+
+        tvStatus.setText("正在上传并分析...");
+        tvStatus.setTextColor(getResources().getColor(R.color.muted));
 
         String platform = getPlatformKey(spinnerPlatform.getSelectedItemPosition());
         String format = getFormatKey(spinnerFormat.getSelectedItemPosition());
-
-        showLoading(true);
-        tvStatus.setText("正在上传并分析...");
 
         client.analyze(apiUrl, selectedPath, platform, format, new DocGenClient.Callback() {
             @Override
             public void onSuccess(AnalysisResult result) {
                 runOnUiThread(() -> {
-                    showLoading(false);
-                    tvStatus.setText("✅ 分析完成！平台: " + result.getPlatform());
+                    isAnalyzing = false;
+                    showProgress(false);
+                    tvStatus.setText("✅ 分析完成");
+                    tvStatus.setTextColor(getResources().getColor(R.color.green));
                     showResult(result);
                 });
             }
@@ -210,70 +298,104 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onError(String error) {
                 runOnUiThread(() -> {
-                    showLoading(false);
-                    tvStatus.setText("❌ " + error);
-                    Toast.makeText(MainActivity.this, error, Toast.LENGTH_LONG).show();
+                    isAnalyzing = false;
+                    showProgress(false);
+                    tvStatus.setText("分析失败");
+                    tvStatus.setTextColor(getResources().getColor(R.color.red));
+                    showError(error);
                 });
             }
         });
     }
 
+    private void showProgress(boolean show) {
+        progressBar.setVisibility(show ? View.VISIBLE : View.GONE);
+        btnStart.setEnabled(!show && selectedPath != null);
+        btnStart.setText(show ? "分析中..." : "🚀 开始分析");
+    }
+
     private void showResult(AnalysisResult result) {
         resultSection.setVisibility(View.VISIBLE);
+        emptyState.setVisibility(View.GONE);
+
         StringBuilder sb = new StringBuilder();
-        sb.append("━━━━━━━━━━━━━━━━━━━━━━━━\n");
-        sb.append("📊 分析结果\n");
-        sb.append("━━━━━━━━━━━━━━━━━━━━━━━━\n\n");
         sb.append("平台: ").append(result.getPlatform()).append("\n");
-        sb.append("文档长度: ").append(result.getMarkdown().length()).append(" 字符\n\n");
+        sb.append("文档: ").append(result.getMarkdown().length()).append(" 字符\n\n");
 
-        // 显示分析摘要
+        // 分析摘要
         if (result.getAnalysis() != null) {
-            sb.append("详细信息:\n");
-            sb.append(result.getAnalysis()).append("\n\n");
+            String analysis = result.getAnalysis();
+            if (analysis.length() > 300) analysis = analysis.substring(0, 300) + "...";
+            sb.append(analysis);
         }
-
-        sb.append("━━━━━━━━━━━━━━━━━━━━━━━━\n");
-        sb.append("📝 文档预览 (前500字)\n");
-        sb.append("━━━━━━━━━━━━━━━━━━━━━━━━\n\n");
-        String preview = result.getMarkdown();
-        if (preview.length() > 500) preview = preview.substring(0, 500) + "...";
-        sb.append(preview);
 
         tvResult.setText(sb.toString());
 
-        // 查看完整文档按钮
+        // 展开动画
+        resultSection.setAlpha(0f);
+        resultSection.setTranslationY(20f);
+        resultSection.animate()
+                .alpha(1f).translationY(0f)
+                .setDuration(300)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+
+        // 查看完整文档
         findViewById(R.id.btn_view_full).setOnClickListener(v -> {
             Intent intent = new Intent(this, DocPreviewActivity.class);
             intent.putExtra("markdown", result.getMarkdown());
             intent.putExtra("html", result.getHtmlDoc());
             intent.putExtra("platform", result.getPlatform());
             startActivity(intent);
+            overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
         });
     }
 
-    // ===== 悬浮窗 =====
+    // ============================================================
+    // 错误处理
+    // ============================================================
+
+    private void showError(String msg) {
+        errorBox.setVisibility(View.VISIBLE);
+        tvError.setText(msg);
+        errorBox.setAlpha(0f);
+        errorBox.animate().alpha(1f).setDuration(200).start();
+    }
+
+    private void hideError() {
+        errorBox.setVisibility(View.GONE);
+    }
+
+    // ============================================================
+    // 悬浮窗
+    // ============================================================
 
     private void toggleFloating() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + getPackageName()));
             startActivityForResult(intent, REQUEST_OVERLAY);
+            Toast.makeText(this, "请授予悬浮窗权限", Toast.LENGTH_LONG).show();
             return;
         }
 
         Intent serviceIntent = new Intent(this, FloatingService.class);
         startForegroundService(serviceIntent);
-        Toast.makeText(this, "✅ 悬浮窗已开启", Toast.LENGTH_SHORT).show();
+
+        // 按钮反馈
+        btnFloating.setText("🫧 悬浮窗已开启");
+        btnFloating.setEnabled(false);
+        Toast.makeText(this, "✅ 悬浮窗已开启 — 图标在屏幕右侧", Toast.LENGTH_SHORT).show();
     }
 
-    // ===== 权限 =====
+    // ============================================================
+    // 权限
+    // ============================================================
 
     private void requestPermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ActivityCompat.requestPermissions(this, new String[]{
                     Manifest.permission.READ_MEDIA_IMAGES,
-                    Manifest.permission.READ_MEDIA_VIDEO,
                     Manifest.permission.POST_NOTIFICATIONS
             }, REQUEST_PERMISSIONS);
         } else {
@@ -282,14 +404,11 @@ public class MainActivity extends AppCompatActivity {
                     Manifest.permission.WRITE_EXTERNAL_STORAGE
             }, REQUEST_PERMISSIONS);
         }
-
-        // 悬浮窗权限
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "⚠️ 请授予悬浮窗权限", Toast.LENGTH_LONG).show();
-        }
     }
 
-    // ===== 设置 =====
+    // ============================================================
+    // 设置
+    // ============================================================
 
     private void saveSettings() {
         prefs.edit()
@@ -306,12 +425,21 @@ public class MainActivity extends AppCompatActivity {
         spinnerFormat.setSelection(prefs.getInt("format", 0));
     }
 
-    // ===== 工具方法 =====
+    // ============================================================
+    // Intent处理
+    // ============================================================
 
-    private void showLoading(boolean show) {
-        progressBar.setVisibility(show ? View.VISIBLE : View.GONE);
-        btnStart.setEnabled(!show && selectedPath != null);
+    private void handleIntent(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getStringExtra("action");
+        if ("pick_file".equals(action)) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> pickFile("zip"), 300);
+        }
     }
+
+    // ============================================================
+    // 工具
+    // ============================================================
 
     private String getPlatformKey(int pos) {
         switch (pos) {
